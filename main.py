@@ -1,9 +1,10 @@
 """Typing Dots, Then Nothing: The One-Liner Contest.
 
-Three candidate one-liners are audited locally against the contest gate
-(one line, 1-140 characters, about watching someone type then stop, with
-one believable personal detail). The strongest candidate is written to
-OUTPUT_PATH, falling back to /output/entry.txt.
+Three candidate one-liners are checked locally against the contest gate:
+a single line of 1-140 characters about watching someone type and then
+stop, carrying one believable personal detail. Each valid candidate is
+audited for specificity, reversal, and a short closing beat; the highest
+scoring line is written to OUTPUT_PATH, falling back to /output/entry.txt.
 """
 
 import os
@@ -26,12 +27,14 @@ CANDIDATES = [
 
 MIN_CHARS = 1
 MAX_CHARS = 140
+TYPING_SIGNALS = ("typed", "typing", "dots")
+STOP_BEATS = ("stopped", "nothing", "vanished", "silence")
 
 
 def validate(text):
-    """Return a list of gate violations for one candidate (empty = valid)."""
+    """Return gate violations for one candidate; an empty list means valid."""
     problems = []
-    if not (MIN_CHARS <= len(text) <= MAX_CHARS):
+    if not MIN_CHARS <= len(text) <= MAX_CHARS:
         problems.append(f"length {len(text)} outside {MIN_CHARS}-{MAX_CHARS}")
     if "\n" in text or "\r" in text:
         problems.append("not a single line")
@@ -40,9 +43,9 @@ def validate(text):
     if text != text.strip():
         problems.append("leading/trailing whitespace")
     lowered = text.lower()
-    if "typed" not in lowered and "typing" not in lowered and "dots" not in lowered:
+    if not any(signal in lowered for signal in TYPING_SIGNALS):
         problems.append("no typing signal")
-    if not any(word in lowered for word in ("stopped", "nothing", "vanished", "silence")):
+    if not any(beat in lowered for beat in STOP_BEATS):
         problems.append("no stop/nothing beat")
     if not re.search(r"\d", text):
         problems.append("no concrete personal detail")
@@ -50,35 +53,36 @@ def validate(text):
 
 
 def audit(text):
-    """Score a valid candidate: specificity, reversal, and a punchy close."""
+    """Score a valid candidate on specificity, reversal, and close."""
     lowered = text.lower()
     score = 0
-    # Concrete, believable detail beats vague duration.
+    # A precise duration reads as lived experience, not invention.
     if re.search(r"\b\d+\s+(minutes|years)\b", lowered):
         score += 3
+    # A dated history gives the dots a past to answer for.
     if re.search(r"\b(19|20)\d\d\b", text):
         score += 2
-    # The typing-dots image itself, named outright.
+    # Naming the dots themselves is the contest image.
     if "dots" in lowered:
         score += 3
-    # A verdict/reversal turn after the dots stop.
+    # The silence is interpreted, not merely reported.
     if any(word in lowered for word in ("confession", "silence said", "conscience")):
         score += 2
-    # Short final sentence lands harder than a trailing explanation.
+    # A short final sentence lands like a door closing.
     last_sentence = text.rstrip(".").rsplit(". ", 1)[-1]
     if len(last_sentence.split()) <= 4:
         score += 2
-    # Prefer the fuller 90-135 character band over a thin line.
+    # The fuller 90-135 band uses the allowance without crowding it.
     if 90 <= len(text) <= 135:
         score += 2
     return score
 
 
 def choose(candidates):
+    """Pick the highest-scoring valid candidate; earliest wins ties."""
     valid = [text for text in candidates if not validate(text)]
     if not valid:
         raise ValueError("no candidate passes the contest gate")
-    # Deterministic: highest audit score, earliest candidate breaks ties.
     return max(valid, key=audit)
 
 
@@ -91,8 +95,8 @@ def main():
     parent = os.path.dirname(output_path)
     if parent:
         os.makedirs(parent, exist_ok=True)
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write(line)
+    with open(output_path, "w", encoding="utf-8") as handle:
+        handle.write(line)
 
 
 if __name__ == "__main__":
